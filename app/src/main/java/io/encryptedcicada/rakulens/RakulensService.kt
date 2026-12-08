@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -206,12 +207,28 @@ class RakulensService : Service() {
         wakeLock = null
     }
 
+    // TODO: [feature] Update the text with the session state (streaming which camera, at what format).
     private fun startInForeground() {
+        val openApp = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Rakulens")
-            .setContentText("Connected to a Rakulens host")
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle("Rakulens is running in the background")
+            .setContentText("Connected to a Rakulens host over USB")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
+            .apply {
+                // NOTE: Android 12+ may hold a foreground service notification back for ~10 s;
+                // show it right away so it's clear why the camera indicator is on.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                }
+            }
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE

@@ -19,7 +19,8 @@
     <!-- Keeps the CPU running while a host is connected, so the session survives the screen
          turning off (otherwise the phone suspends, stops reading, and the host times out). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- TODO: [feature] Ask for this at runtime (Android 13+) so the notification shows. -->
+    <!-- Android 13+: without it the service notification is hidden (only the camera
+         indicator shows). Asked for at runtime by AccessoryActivity. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -28,12 +29,24 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Invisible: starts the service and finishes, so a connection opens no app screen.
+             Own task and no recents entry, so it never brings MainActivity to the front.
+             NOTE: No noHistory: it could finish the activity behind the camera permission
+             dialog, and the answer (which starts the service) would never arrive. -->
+        <activity
+            android:name=".AccessoryActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <!-- Android launches us when a host with matching AOA strings attaches. -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
