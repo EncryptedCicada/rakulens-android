@@ -16,6 +16,8 @@ import proto.v1.Role
 /**
  * Accessory (phone) side of a protocol session: control messages in, replies out. Capture is
  * delegated to a [MediaBackend]. No I/O of its own, so it is unit tested on the desktop.
+ *
+ * Thread-safe: the transport's read thread calls [handle], its watchdog calls [onHostSilent].
  */
 class AccessorySession(
     /** Human readable phone name sent in Hello, e.g. "OnePlus CPH2649". */
@@ -49,13 +51,34 @@ class AccessorySession(
     }
 
     /** Stops any capture; called when the transport ends or the host restarts the session. */
+    @Synchronized
     fun shutdown() {
         backend.stop()
+        // Video still queued belongs to the stream that just ended.
+        writer?.discardMedia()
         isStreaming = false
         committed = null
     }
 
+    /**
+     * The host stopped talking (no bytes, not even pings) while the session was up: its
+     * process probably died with the cable still plugged in, which the phone can't see
+     * otherwise. Stops capture and waits for a new Hello.
+     *
+     * NOTE: If the host was only stalled and comes back with a Ping instead of a Hello, it gets
+     * a protocol error and ends its session: a visible failure rather than a silent stream
+     * without video.
+     */
+    @Synchronized
+    fun onHostSilent() {
+        if (state != State.ESTABLISHED) return
+        log.warning("Host went silent; stopping capture and waiting for a new Hello.")
+        shutdown()
+        state = State.AWAITING_HELLO
+    }
+
     /** Handles one control message from the host and returns the replies to send, in order. */
+    @Synchronized
     fun handle(message: ControlMessage): List<ControlMessage> {
         if (state == State.AWAITING_HELLO) {
             val hello = message.hello

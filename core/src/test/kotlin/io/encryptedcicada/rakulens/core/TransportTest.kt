@@ -46,7 +46,7 @@ class TransportTest {
     }
 
     /** The host's side of the pipe pair. */
-    private class FakeHost(backend: MediaBackend) {
+    private class FakeHost(backend: MediaBackend, silenceTimeoutMs: Long = Transport.HOST_SILENCE_TIMEOUT_MS) {
         private val toPhone = PipedOutputStream()
         private val phoneIn = PipedInputStream(toPhone, 1 shl 20)
         private val phoneOut = PipedOutputStream()
@@ -54,9 +54,9 @@ class TransportTest {
         private val decoder = EnvelopeDecoder()
         val stop = AtomicBoolean(false)
 
+        val session = AccessorySession("Pipe Phone", "test", testPhone(), backend)
         val phone = thread(name = "fake-phone") {
-            val session = AccessorySession("Pipe Phone", "test", testPhone(), backend)
-            runCatching { Transport.serve(phoneIn, phoneOut, session, stop) }
+            runCatching { Transport.serve(phoneIn, phoneOut, session, stop, silenceTimeoutMs) }
             phoneOut.close()
         }
 
@@ -130,6 +130,41 @@ class TransportTest {
         assertTrue(media[2].first.has(MediaFlags.END_OF_FRAME) && media[1].first.has(MediaFlags.KEYFRAME))
         val joined = media.drop(1).fold(ByteArray(0)) { acc, part -> acc + part.second.toByteArray() }
         assertContentEquals(bigKeyframe, joined)
+        host.close()
+    }
+
+    /** Counts stop() calls, i.e. how often capture was released. */
+    private class CountingBackend : MediaBackend by NoMedia {
+        @Volatile var stops = 0
+        override fun stop() {
+            stops++
+        }
+    }
+
+    @Test
+    fun `a silent host stops capture and a new hello starts over`() {
+        val backend = CountingBackend()
+        val host = FakeHost(backend, silenceTimeoutMs = 200)
+        host.send(hello)
+        host.receive(3)
+        val proposal = h264("", 1280, 720, 30)
+        host.send(ControlMessage(probe_request = ProbeRequest(proposal = proposal)))
+        val offer = Framing.decodeControl(host.receive(1).single().payload).probe_response!!.achievable!!
+        host.send(ControlMessage(commit_request = CommitRequest(proposal = offer)))
+        host.receive(1)
+        host.send(ControlMessage(stream_start = StreamStart()))
+
+        // The host "dies": no more bytes, the stream stays open.
+        val deadline = System.currentTimeMillis() + 2000
+        while (host.session.isEstablished && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertTrue(!host.session.isEstablished, "watchdog noticed the silence")
+        assertTrue(!host.session.isStreaming && host.session.committed == null)
+        assertTrue(host.phone.isAlive, "transport keeps waiting for the next host")
+
+        // A new host process says Hello on the same link.
+        host.send(hello)
+        assertEquals("Pipe Phone", Framing.decodeControl(host.receive(3)[0].payload).hello?.device_id)
+        assertTrue(host.session.isEstablished)
         host.close()
     }
 }

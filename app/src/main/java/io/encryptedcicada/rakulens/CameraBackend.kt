@@ -112,6 +112,7 @@ class CameraBackend(context: Context) : MediaBackend {
         private fun drain(sink: SharedWriter) {
             val info = MediaCodec.BufferInfo()
             var scratch = ByteArray(256 * 1024)
+            var lastKeyframeRequestNs = 0L
             while (draining) {
                 val index = try {
                     codec.dequeueOutputBuffer(info, DRAIN_TIMEOUT_US)
@@ -126,19 +127,21 @@ class CameraBackend(context: Context) : MediaBackend {
                     if (scratch.size < info.size) scratch = ByteArray(info.size)
                     buffer.position(info.offset)
                     buffer.get(scratch, 0, info.size)
-                    try {
-                        sink.sendFrame(
-                            data = scratch,
-                            offset = 0,
-                            length = info.size,
-                            ptsNs = info.presentationTimeUs * 1000,
-                            keyframe = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0,
-                            codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0,
-                        )
-                    } catch (e: IOException) {
-                        Log.w(TAG, "Host write failed, stopping the encoder drain: $e")
-                        codec.releaseOutputBuffer(index, false)
-                        return
+                    val queued = sink.sendFrame(
+                        data = scratch,
+                        offset = 0,
+                        length = info.size,
+                        ptsNs = info.presentationTimeUs * 1000,
+                        keyframe = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0,
+                        codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0,
+                    )
+                    // Dropped (host not keeping up): the stream resumes at the next keyframe,
+                    // so ask for one early instead of waiting up to a GOP. Throttled, since
+                    // every frame drops while the host is stalled.
+                    val now = System.nanoTime()
+                    if (!queued && now - lastKeyframeRequestNs > KEYFRAME_REQUEST_INTERVAL_NS) {
+                        lastKeyframeRequestNs = now
+                        requestKeyframe()
                     }
                 }
                 codec.releaseOutputBuffer(index, false)
@@ -168,6 +171,8 @@ class CameraBackend(context: Context) : MediaBackend {
         companion object {
             /** How long one dequeue waits before checking whether to stop. */
             private const val DRAIN_TIMEOUT_US = 10_000L
+            /** At most one keyframe request per second after dropped frames. */
+            private const val KEYFRAME_REQUEST_INTERVAL_NS = 1_000_000_000L
             /** Waits for camera callbacks. Below the host's 5 s negotiation timeout. */
             private const val OPEN_TIMEOUT_S = 4L
 
