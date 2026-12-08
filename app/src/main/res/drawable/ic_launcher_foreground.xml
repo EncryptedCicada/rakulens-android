@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from art/rakulens-icon.svg (512 x 512 artwork units). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.14320" android:scaleY="0.14320"
+        android:translateX="15.265" android:translateY="17.413">
+        <path
+            android:pathData="M61,250 a69,69 0 1,0 138,0 a69,69 0 1,0 -138,0 Z"
+            android:fillColor="#F4F4F7" />
+        <path
+            android:pathData="M78,250 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z"
+            android:fillColor="#191B25" />
+        <path
+            android:pathData="M91,250 a39,39 0 1,0 78,0 a39,39 0 1,0 -78,0 Z"
+            android:fillColor="#252733" />
+        <path
+            android:pathData="M105,255 A26,26 0 0 1 132,223"
+            android:strokeColor="#A9AEC5"
+            android:strokeWidth="11"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M140,263 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z"
+            android:fillColor="#A9AEC5" />
+        <path
+            android:pathData="M221,240 H282 A10,10 0 0 1 292,250 V250 A10,10 0 0 1 282,260 H221 A10,10 0 0 1 211,250 V250 A10,10 0 0 1 221,240 Z"
+            android:fillColor="#65D957" />
+        <path
+            android:pathData="M320,188 H447 A13,13 0 0 1 460,201 V279 A13,13 0 0 1 447,292 H320 A13,13 0 0 1 307,279 V201 A13,13 0 0 1 320,188 Z"
+            android:strokeColor="#F4F4F7"
+            android:strokeWidth="13" />
+        <path
+            android:pathData="M294,306 H473 Q480,306 476,315 Q470,330 456,330 H310 Q296,330 290,315 Q286,306 294,306 Z"
+            android:fillColor="#F4F4F7" />
+    </group>
+</vector>
