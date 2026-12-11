@@ -188,15 +188,17 @@ class AccessorySession(
         }
         // Renegotiation while streaming: release the old capture first.
         shutdown()
-        try {
+        val prepared = try {
             backend.prepare(verdict.format)
         } catch (e: BackendException) {
             log.warning("Couldn't prepare ${verdict.format}: ${e.message}")
             return error(e.code, e.message ?: "prepare failed")
         }
-        log.info("Committed ${verdict.format}")
+        log.info("Committed ${verdict.format}, display rotation ${prepared.rotationDegrees}°")
         committed = verdict.format
-        return ControlMessage(commit_ack = CommitAck(committed = verdict.format))
+        return ControlMessage(
+            commit_ack = CommitAck(committed = verdict.format, rotation_degrees = prepared.rotationDegrees),
+        )
     }
 
     private fun onStreamStart(): List<ControlMessage> {

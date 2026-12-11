@@ -30,7 +30,7 @@ class TransportTest {
     /** Backend that, on start, sends fixed frames from its own thread like an encoder would. */
     private class ScriptedFrames(private val frames: List<Triple<ByteArray, Boolean, Boolean>>) : MediaBackend {
         private var worker: Thread? = null
-        override fun prepare(format: FormatProposal) = Unit
+        override fun prepare(format: FormatProposal) = Prepared()
         override fun start(sink: SharedWriter) {
             sink.beginStream()
             worker = thread {

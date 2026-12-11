@@ -56,6 +56,9 @@ class RakulensService : Service() {
     private val stopRequested = AtomicBoolean(false)
     private var backend: CameraBackend? = null
 
+    /** How the phone is held, for the picture rotation the host applies. */
+    private lateinit var orientation: DeviceOrientation
+
     /**
      * Held for the whole session. Without it the phone suspends once the screen turns off:
      * the session thread stops reading the accessory and the host's writes stall.
@@ -87,6 +90,7 @@ class RakulensService : Service() {
     override fun onCreate() {
         super.onCreate()
         LogcatBridge.install()
+        orientation = DeviceOrientation(this).also { it.enable() }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Rakulens connection", NotificationManager.IMPORTANCE_LOW)
         )
@@ -131,6 +135,7 @@ class RakulensService : Service() {
         unregisterReceiver(detachReceiver)
         stopSession()
         backend?.release()
+        orientation.disable()
         super.onDestroy()
     }
 
@@ -157,7 +162,7 @@ class RakulensService : Service() {
 
     /** Runs the protocol session over the accessory streams on a background thread. */
     private fun startSession(pfd: ParcelFileDescriptor) {
-        val cameraBackend = CameraBackend(this).also { backend = it }
+        val cameraBackend = CameraBackend(this, orientation::current).also { backend = it }
         stopRequested.set(false)
         sessionThread = Thread({
             // Enumerate on the session thread: the camera service can take a moment.

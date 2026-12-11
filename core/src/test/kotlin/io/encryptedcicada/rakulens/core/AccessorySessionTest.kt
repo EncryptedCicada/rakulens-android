@@ -105,6 +105,16 @@ class AccessorySessionTest {
     }
 
     @Test
+    fun `commit ack carries the backend's rotation`() {
+        val upright = object : MediaBackend by NoMedia {
+            override fun prepare(format: FormatProposal) = Prepared(rotationDegrees = 90)
+        }
+        val s = session(backend = upright)
+        s.handle(hostHello())
+        assertEquals(90, s.handle(commit(h264("0", 1280, 720, 30))).single().commit_ack?.rotation_degrees)
+    }
+
+    @Test
     fun `failed prepare refuses the commit with the backend's error`() {
         val busyCamera = object : MediaBackend by NoMedia {
             override fun prepare(format: FormatProposal) =

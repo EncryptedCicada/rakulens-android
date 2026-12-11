@@ -173,6 +173,12 @@ class SharedWriter(
     }
 }
 
+/** What a successful [MediaBackend.prepare] tells the host along with CommitAck. */
+data class Prepared(
+    /** Clockwise rotation for an upright picture ([Orientation.rotationDegrees]). */
+    val rotationDegrees: Int = 0,
+)
+
 /** Why the backend couldn't do what the session asked. [code] goes to the host verbatim. */
 class BackendException(val code: ErrorCode, message: String) : Exception(message)
 
@@ -183,7 +189,7 @@ class BackendException(val code: ErrorCode, message: String) : Exception(message
 interface MediaBackend {
     /** Gets ready to stream [format] (open camera, configure encoder). Called on CommitRequest;
      * throwing [BackendException] refuses the commit, so failures stay negotiation failures. */
-    fun prepare(format: FormatProposal)
+    fun prepare(format: FormatProposal): Prepared
 
     /** Starts producing frames into [sink] (StreamStart). Requires a successful [prepare].
      * When [SharedWriter.sendFrame] returns false, the backend should request a keyframe. */
@@ -198,7 +204,7 @@ interface MediaBackend {
 
 /** Backend that accepts everything and never produces frames (control path only). */
 object NoMedia : MediaBackend {
-    override fun prepare(format: FormatProposal) = Unit
+    override fun prepare(format: FormatProposal) = Prepared()
     override fun start(sink: SharedWriter) = Unit
     override fun stop() = Unit
     override fun requestKeyframe() = Unit

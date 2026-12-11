@@ -23,6 +23,8 @@ import android.view.Surface
 import io.encryptedcicada.rakulens.core.BackendException
 import io.encryptedcicada.rakulens.core.CameraSizes
 import io.encryptedcicada.rakulens.core.MediaBackend
+import io.encryptedcicada.rakulens.core.Orientation
+import io.encryptedcicada.rakulens.core.Prepared
 import io.encryptedcicada.rakulens.core.SharedWriter
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -45,16 +47,34 @@ import proto.v1.FormatProposal
  * Camera callbacks run on their own HandlerThread; encoded output is drained on a dedicated
  * thread so the session thread never waits on the encoder.
  */
-class CameraBackend(context: Context) : MediaBackend {
+class CameraBackend(
+    context: Context,
+    /** Device rotation (clockwise degrees) when a stream is committed, see [DeviceOrientation]. */
+    private val deviceRotation: () -> Int,
+) : MediaBackend {
     private val cameraManager = context.getSystemService(CameraManager::class.java)
     private val cameraThread = HandlerThread("rakulens-camera").apply { start() }
     private val cameraHandler = Handler(cameraThread.looper)
     private var pipeline: Pipeline? = null
 
     @Synchronized
-    override fun prepare(format: FormatProposal) {
+    override fun prepare(format: FormatProposal): Prepared {
         stopLocked()
         pipeline = Pipeline.open(cameraManager, cameraHandler, format)
+        return Prepared(rotationDegrees = displayRotation(format.camera_id))
+    }
+
+    /** Rotation for an upright picture, fixed for the stream (the host rotates). */
+    // TODO: [feature] Tell the host when the phone is turned mid-stream (needs a protocol
+    // message and a node that can change size).
+    private fun displayRotation(cameraId: String): Int {
+        val characteristics = cameraManager.getCameraCharacteristics(cameraId)
+        val sensor = characteristics[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0
+        val front = characteristics[CameraCharacteristics.LENS_FACING] == CameraCharacteristics.LENS_FACING_FRONT
+        val device = deviceRotation()
+        return Orientation.rotationDegrees(sensor, front, device).also {
+            Log.i(TAG, "Camera $cameraId: sensor $sensor°, device turned $device° -> rotate $it°.")
+        }
     }
 
     @Synchronized
